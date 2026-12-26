@@ -42,7 +42,7 @@ jobs:
       - name: Download mkdtboimg.py
         run: |
           mkdir -p ${{ github.workspace }}/toolchain/ufdt
-          curl -sL "https://android.googlesource.com/platform/system/libufdt/+archive/refs/tags/android-11.0.0_r48/utils/src.tar.gz" \
+          curl -sL "https://android.googlesource.com/platform/system/libufdt/+archive/refs/tags/android-14.0.0_r1/utils/src.tar.gz" \
             | tar -xz -C ${{ github.workspace }}/toolchain/ufdt
 
       - name: Configure NetHunter defconfig for phoenix
