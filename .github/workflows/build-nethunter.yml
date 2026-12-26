@@ -78,7 +78,11 @@ jobs:
             CONFIG_USB_CONFIGFS_RNDIS=y \
             CONFIG_USB_CONFIGFS_ACM=y \
             CONFIG_88XXAU=y \
-            CONFIG_RTW88=m; do
+            CONFIG_RTW88=m \
+            CONFIG_CAN=y \
+            CONFIG_CAN_GS_USB=y \
+            CONFIG_NFC_PN533_USB=y \
+            CONFIG_BT_HCIVHCI=y; do
             if ! grep -q "^${cfg}$" out/.config; then
               echo "ERROR: Missing expected config: ${cfg}"
               exit 1
@@ -124,6 +128,7 @@ jobs:
           do.cleanuponabort=0
           device.name1=phoenix
           device.name2=phoenixin
+          device.name3=phoenix_in
           supported.versions=
           supported.patchlevels=
           '; }
