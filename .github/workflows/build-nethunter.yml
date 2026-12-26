@@ -115,12 +115,21 @@ jobs:
               out/arch/arm64/boot/dts/qcom/phoenix-sdmmagpie-overlay.dtbo
           fi
 
+          cat << 'EOF' > anykernel3/banner
+          ##################################################
+          ##         NetHunter Kernel Installer           ##
+          ##################################################
+          Kernel:    TNB NetHunter Kernel (sm6150)
+          Version:   4.14.357-tnb-nethunter
+          Author:    TechyNoob
+          EOF
+
           cat << 'EOF' > anykernel3/anykernel.sh
           ### AnyKernel3 Ramdisk Mod Script
           ## osm0sis @ xda-developers
 
           properties() { '
-          kernel.string=TNB Kali NetHunter Kernel (sm6150 / 4.14.357)
+          kernel.string=TNB Kali NetHunter Kernel by TechyNoob (sm6150 / 4.14.357)
           do.devicecheck=1
           do.modules=0
           do.systemless=1
@@ -139,6 +148,22 @@ jobs:
           PATCH_VBMETA_FLAG=auto;
 
           . tools/ak3-core.sh;
+
+          for line in \
+            "              _   _      _   _   _             _            " \
+            "             | \ | | ___| |_| | | |_   _ _ __ | |_ ___ _ __ " \
+            "             |  \| |/ _ \ __| |_| | | | | '_ \| __/ _ \ '__|" \
+            "             | |\  |  __/ |_|  _  | |_| | | | | ||  __/ |   " \
+            "             |_| \_|\___|\__|_| |_|\__,_|_| |_|\__\___|_|   " \
+            "                                                             " \
+            "        ===================================================  " \
+            "          NetHunter Kernel | 4.14.357-tnb-nethunter          " \
+            "          Author: TechyNoob                                  " \
+            "          Device: Poco X2 / Redmi K30 4G (phoenix)           " \
+            "        ===================================================  "; do
+            ui_print "$line";
+            sleep 0.08;
+          done;
 
           dump_boot;
 
