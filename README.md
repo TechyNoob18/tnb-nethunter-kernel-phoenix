@@ -4,7 +4,7 @@
 **Kernel Version:** `4.14.357-tnb-nethunter`  
 **SoC:** Qualcomm Snapdragon 730G (`sm6150` / `sdmmagpie`)  
 **Supported Devices:** Poco X2 (`phoenixin` / `phoenix_in`) & Redmi K30 4G (`phoenix`)  
-**Supported Android Versions:** Android 16 (and Android 17 custom ROMs)
+**Supported Android Version:** Android 16 custom ROMs
 
 ---
 
@@ -30,7 +30,7 @@
 - **CAN Bus / Car Hacking:**
   - `CONFIG_CAN=y`, `CONFIG_CAN_RAW=y`, `CONFIG_CAN_BCM=y`, `CONFIG_CAN_GW=y`, `CONFIG_CAN_VCAN=y`, `CONFIG_CAN_SLCAN=y`
   - USB-to-CAN adapters: `gs_usb` (CANable), PEAK, EMS, Kvaser, 8devices, Microchip (`mcba_usb`)
-- **Android 16/17 Compatibility:**
+- **Android 16 Compatibility:**
   - Preserves eBPF (`CONFIG_BPF_SYSCALL`, `CONFIG_CGROUP_BPF`), FBE (`CONFIG_FS_ENCRYPTION`), `CONFIG_ION`, `CONFIG_SELINUX`, `CONFIG_AUDIT`, BinderFS, and Seccomp.
 
 ---
