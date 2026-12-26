@@ -78,7 +78,7 @@ jobs:
             CONFIG_USB_CONFIGFS_RNDIS=y \
             CONFIG_USB_CONFIGFS_ACM=y \
             CONFIG_88XXAU=y \
-            CONFIG_RTW88=y; do
+            CONFIG_RTW88=m; do
             if ! grep -q "^${cfg}$" out/.config; then
               echo "ERROR: Missing expected config: ${cfg}"
               exit 1
@@ -95,7 +95,7 @@ jobs:
             CLANG_TRIPLE=aarch64-linux-gnu- \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            Image.gz dtbs
+            Image.gz dtbs modules
 
       - name: Package AnyKernel3 flashable zip
         run: |
