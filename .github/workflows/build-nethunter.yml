@@ -1,0 +1,159 @@
+name: Build Kali NetHunter Kernel (phoenix / sm6150)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - nethunter
+
+jobs:
+  build:
+    name: Build NetHunter Kernel & AnyKernel3 Zip
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison flex libssl-dev libelf-dev ccache zip unzip cpio \
+            python3 python-is-python3 git curl wget xz-utils \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi binutils-aarch64-linux-gnu
+
+      - name: Cache AOSP Clang r383902b
+        id: cache-clang
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/toolchain/clang-r383902b
+          key: clang-r383902b-v1
+
+      - name: Download AOSP Clang r383902b
+        if: steps.cache-clang.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ${{ github.workspace }}/toolchain/clang-r383902b
+          curl -sL "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/tags/android-11.0.0_r48/clang-r383902b.tar.gz" \
+            | tar -xz -C ${{ github.workspace }}/toolchain/clang-r383902b
+
+      - name: Download mkdtboimg.py
+        run: |
+          mkdir -p ${{ github.workspace }}/toolchain/ufdt
+          curl -sL "https://android.googlesource.com/platform/system/libufdt/+archive/refs/tags/android-11.0.0_r48/utils/src.tar.gz" \
+            | tar -xz -C ${{ github.workspace }}/toolchain/ufdt
+
+      - name: Configure NetHunter defconfig for phoenix
+        run: |
+          export PATH="${{ github.workspace }}/toolchain/clang-r383902b/bin:$PATH"
+          mkdir -p out
+          ARCH=arm64 ./scripts/kconfig/merge_config.sh -m -O out \
+            arch/arm64/configs/vendor/sdmsteppe-perf_defconfig \
+            arch/arm64/configs/vendor/phoenix.config \
+            arch/arm64/configs/vendor/nethunter.config
+          make -j$(nproc) O=out ARCH=arm64 \
+            CC=clang LD=ld.lld \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            olddefconfig
+
+      - name: Verify Android 16/17 & NetHunter config flags
+        run: |
+          for cfg in \
+            CONFIG_BPF_SYSCALL=y \
+            CONFIG_CGROUP_BPF=y \
+            CONFIG_FS_ENCRYPTION=y \
+            CONFIG_ION=y \
+            CONFIG_SECURITY_SELINUX=y \
+            CONFIG_AUDIT=y \
+            CONFIG_ANDROID_BINDER_IPC=y \
+            CONFIG_SECCOMP=y \
+            CONFIG_MAC80211=y \
+            CONFIG_CFG80211_WEXT=y \
+            CONFIG_BT_RFCOMM=y \
+            CONFIG_USB_CONFIGFS_F_HID=y \
+            CONFIG_USB_CONFIGFS_RNDIS=y \
+            CONFIG_USB_CONFIGFS_ACM=y \
+            CONFIG_88XXAU=y \
+            CONFIG_RTW88=y; do
+            if ! grep -q "^${cfg}$" out/.config; then
+              echo "ERROR: Missing expected config: ${cfg}"
+              exit 1
+            fi
+          done
+          echo "All Android 16/17 & NetHunter config checks passed!"
+
+      - name: Compile kernel and DTBs
+        run: |
+          export PATH="${{ github.workspace }}/toolchain/clang-r383902b/bin:$PATH"
+          make -j$(nproc) O=out ARCH=arm64 \
+            CC=clang LD=ld.lld \
+            AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            Image.gz dtbs
+
+      - name: Package AnyKernel3 flashable zip
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git anykernel3
+          rm -rf anykernel3/.git anykernel3/README.md
+
+          cp out/arch/arm64/boot/Image.gz anykernel3/Image.gz
+          if [ -f out/arch/arm64/boot/dts/qcom/xiaomi-sdmmagpie.dtb ]; then
+            cp out/arch/arm64/boot/dts/qcom/xiaomi-sdmmagpie.dtb anykernel3/dtb
+          fi
+          if [ -f out/arch/arm64/boot/dts/qcom/phoenix-sdmmagpie-overlay.dtbo ]; then
+            python3 ${{ github.workspace }}/toolchain/ufdt/mkdtboimg.py create anykernel3/dtbo.img \
+              out/arch/arm64/boot/dts/qcom/phoenix-sdmmagpie-overlay.dtbo
+          fi
+
+          cat << 'EOF' > anykernel3/anykernel.sh
+          ### AnyKernel3 Ramdisk Mod Script
+          ## osm0sis @ xda-developers
+
+          properties() { '
+          kernel.string=TNB Kali NetHunter Kernel (sm6150 / 4.14.357)
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=1
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=phoenix
+          device.name2=phoenixin
+          supported.versions=
+          supported.patchlevels=
+          '; }
+
+          block=/dev/block/bootdevice/by-name/boot;
+          is_slot_device=0;
+          ramdisk_compression=auto;
+          patch_vbmeta_flag=auto;
+
+          . tools/ak3-core.sh;
+
+          dump_boot;
+
+          if [ -f $home/dtbo.img ]; then
+            ui_print "Flashing dtbo.img...";
+            dd if=$home/dtbo.img of=/dev/block/bootdevice/by-name/dtbo;
+          fi;
+
+          write_boot;
+          EOF
+
+          BUILD_DATE=$(date +%Y%m%d-%H%M)
+          ZIP_NAME="TNB-NetHunter-sm6150-4.14.357-${BUILD_DATE}.zip"
+          echo "ZIP_NAME=${ZIP_NAME}" >> $GITHUB_ENV
+          cd anykernel3
+          zip -r9 "../${ZIP_NAME}" * -x "*.zip"
+
+      - name: Upload AnyKernel3 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP_NAME }}
+          path: ${{ github.workspace }}/${{ env.ZIP_NAME }}
+          retention-days: 30
